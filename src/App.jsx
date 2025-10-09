@@ -1,4 +1,3 @@
-import React, { useState } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -9,20 +8,21 @@ import {
 
 import VehicleSelection from "./components/VehicleSelection.jsx";
 import PersonalInfo from "./components/PersonalInfo.jsx";
-import PaymentInfo from "./components/PaymentInfo.jsx";
+import PaymentInfo from "./components/ContinueSignUp.jsx";
 import RegistrationComplete from "./components/RegistrationComplete.jsx";
 import ProgressBar from "./components/ProgressBar.jsx";
+import useRegistrationStore from "./store/RegistrationStore.js";
+import ContinueSignUp from "./components/ContinueSignUp.jsx";
 
 const TOTAL_STEPS = 4;
 
 const stepMap = {
   "/vehicle-selection": 1,
   "/personal-info": 2,
-  "/payment": 3,
+  "/continue-signup": 3,
   "/complete": 4,
 };
 
-// Wrapper to provide dynamic progress bar based on route
 function StepWrapper({ children }) {
   const location = useLocation();
   const currentStep = stepMap[location.pathname] || 1;
@@ -35,19 +35,9 @@ function StepWrapper({ children }) {
   );
 }
 
-function App() {
-  const [registrationData, setRegistrationData] = useState({
-    vehicle: null,
-    personal: null,
-    payment: null,
-  });
 
-  const updateRegistrationData = (step, data) => {
-    setRegistrationData((prev) => ({
-      ...prev,
-      [step]: data,
-    }));
-  };
+function App() {
+  const { registrationData, updateRegistrationData } = useRegistrationStore();
 
   return (
     <Router>
@@ -89,13 +79,10 @@ function App() {
             />
 
             <Route
-              path="/payment"
+              path="/continue-signup"
               element={
                 <StepWrapper>
-                  <PaymentInfo
-                    registrationData={registrationData}
-                    onNext={(data) => updateRegistrationData("payment", data)}
-                  />
+                  <ContinueSignUp/>
                 </StepWrapper>
               }
             />
@@ -112,10 +99,11 @@ function App() {
         </div>
       </div>
 
-      {/* Debugging only – remove in production */}
-      {console.log("Registration Data:", registrationData)}
+      {/* Debugging only
+      {console.log("Registration Data (Zustand):", registrationData)} */}
     </Router>
   );
 }
+
 
 export default App;

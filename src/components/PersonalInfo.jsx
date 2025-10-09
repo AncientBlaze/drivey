@@ -1,216 +1,268 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowLeft, MapPin, User, Phone, Mail } from 'lucide-react';
+import React, { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  ArrowLeft,
+  MapPin,
+  User,
+  Phone,
+  Mail,
+  Lock,
+  FileText,
+} from "lucide-react";
+import useVehicleRegistrationStore from "../store/RegistrationStore";
+import { AxiosInstance } from "../../utils/AxiosInstance";
 
-const PersonalInfo = ({ vehicleData, onNext }) => {
+const PersonalInfo = () => {
   const navigate = useNavigate();
+  const { vehicleId, updatePersonalData, personalData, setUserId } = useVehicleRegistrationStore();
+
   const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    address: '',
-    city: '',
-    state: '',
-    postalCode: '',
-    licenceNumber: '',
-    emergencyContact: ''
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    password: "",
+    address: {
+      street: "",
+      city: "",
+      state: "",
+      pincode: "",
+      policeStation: ""
+    },
+    panNumber: "",
+    aadharNumber: "",
+    licenceNumber: "",
+    licenceExpDate: "",
+    referalNumber: "",
+    relation: "",
+    emergencyContact: "",
   });
 
+  const [imageFile, setImageFile] = useState(null);
   const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
-  const ukStates = [
-    'England', 'Scotland', 'Wales', 'Northern Ireland'
-  ];
+  useEffect(() => {
+    if (personalData) setFormData(personalData);
+  }, [personalData]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-    
-    // Clear error when user starts typing
-    if (errors[name]) {
-      setErrors(prev => ({
-        ...prev,
-        [name]: ''
-      }));
-    }
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
+
+  const handleImageChange = (e) => setImageFile(e.target.files[0]);
 
   const validateForm = () => {
     const newErrors = {};
-
-    if (!formData.firstName.trim()) newErrors.firstName = 'First name is required';
-    if (!formData.lastName.trim()) newErrors.lastName = 'Last name is required';
-    if (!formData.email.trim()) newErrors.email = 'Email is required';
-    else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = 'Email is invalid';
-    if (!formData.phone.trim()) newErrors.phone = 'Phone number is required';
-    if (!formData.address.trim()) newErrors.address = 'Address is required';
-    if (!formData.city.trim()) newErrors.city = 'City is required';
-    if (!formData.state) newErrors.state = 'State is required';
-    if (!formData.postalCode.trim()) newErrors.postalCode = 'Postal code is required';
-    if (!formData.licenceNumber.trim()) newErrors.licenceNumber = 'Licence number is required';
-
+    const requiredFields = [
+      "firstName",
+      "lastName",
+      "email",
+      "phone",
+      "password",
+      "address",
+      "panNumber",
+      "aadharNumber",
+      "licenceNumber",
+      "licenceExpDate",
+      "referalNumber",
+      "relation",
+    ];
+    requiredFields.forEach((field) => {
+      if (!formData[field]) newErrors[field] = "This field is required";
+    });
+    if (!imageFile) newErrors.image = "Profile image is required";
+    if (formData.email && !/\S+@\S+\.\S+/.test(formData.email)) {
+      newErrors.email = "Invalid email address";
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleContinue = () => {
-    if (validateForm()) {
-      onNext(formData);
-      navigate('/payment');
+  const handleBack = () => navigate("/vehicle-selection");
+
+  const handleContinue = async () => {
+    if (!validateForm()) return;
+
+    if (!vehicleId) {
+      setSubmitError("Vehicle not selected. Please go back and select a vehicle.");
+      return;
+    }
+
+    const submissionData = new FormData();
+    submissionData.append("name", `${formData.firstName} ${formData.lastName}`);
+    submissionData.append("email", formData.email);
+    submissionData.append("phone", formData.phone);
+    submissionData.append("password", formData.password);
+    Object.entries(formData.address).forEach(([key, value]) => {
+      submissionData.append(`address[${key}]`, value);
+    });
+    submissionData.append("pan_number", formData.panNumber);
+    submissionData.append("aadhar_number", formData.aadharNumber);
+    submissionData.append("driving_licence_number", formData.licenceNumber);
+    submissionData.append("driving_licence_expair_date", formData.licenceExpDate);
+    submissionData.append("referal_number", formData.referalNumber);
+    submissionData.append("relation", formData.relation);
+    submissionData.append("vehicle", vehicleId);
+    if (imageFile) submissionData.append("image", imageFile);
+
+    updatePersonalData(formData);
+    setLoading(true);
+    setSubmitError("");
+
+    try {
+      const res = await AxiosInstance.post("/user/registerUser", submissionData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+      console.log(res.data);
+      setUserId(res.data.id);
+
+      navigate("/continue-signup");
+    } catch (error) {
+      console.error(error);
+      const msg =
+        error.response?.data?.message ||
+        error.message ||
+        "Something went wrong during registration";
+      setSubmitError(msg);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleBack = () => {
-    navigate('/vehicle-selection');
-  };
+
+  const personalFields = [
+    { label: "First Name", name: "firstName", type: "text", icon: User },
+    { label: "Last Name", name: "lastName", type: "text", icon: User },
+    { label: "Email", name: "email", type: "email", icon: Mail },
+    { label: "Phone", name: "phone", type: "tel", icon: Phone },
+    { label: "Password", name: "password", type: "password", icon: Lock },
+    { label: "PAN Number", name: "panNumber", type: "text", icon: FileText },
+    { label: "Aadhar Number", name: "aadharNumber", type: "text", icon: FileText },
+    { label: "Licence Number", name: "licenceNumber", type: "text", icon: FileText },
+    { label: "Referral Number", name: "referalNumber", type: "text" },
+    { label: "Relation", name: "relation", type: "text" },
+  ];
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="w-full max-w-4xl mx-auto"
+      className="w-full max-w-5xl mx-auto"
     >
       <div className="bg-white rounded-2xl shadow-lg p-8">
-        <div className="text-center mb-8">
-          <h2 className="text-3xl font-bold text-gray-900 mb-4">Personal Information</h2>
-          <p className="text-gray-600">Please provide your details for vehicle registration</p>
-          {vehicleData && (
-            <div className="mt-4 p-4 bg-blue-50 rounded-lg">
-              <p className="text-sm text-blue-800">
-                <strong>Selected Vehicle:</strong> {vehicleData.vehicleType} ({vehicleData.category} use)
-              </p>
-            </div>
-          )}
-        </div>
+        <h2 className="text-3xl font-bold text-gray-900 mb-6 text-center">
+          Personal Information
+        </h2>
+
+        {vehicleId && (
+          <p className="text-sm text-blue-600 mb-4 text-center">
+            Vehicle ID: <strong>{vehicleId}</strong>
+          </p>
+        )}
+
+        {submitError && (
+          <p className="text-red-500 text-center mb-4">{submitError}</p>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Personal Details */}
           <div className="space-y-6">
-            <div className="flex items-center gap-2 mb-4">
-              <User className="w-5 h-5 text-blue-600" />
-              <h3 className="text-lg font-semibold text-gray-800">Personal Details</h3>
-            </div>
+            <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-800 mb-4">
+              <User className="w-5 h-5 text-blue-600" /> Personal Details
+            </h3>
 
+            {/* Image Upload */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                First Name *
+                Profile Image *
               </label>
               <input
-                type="text"
-                name="firstName"
-                value={formData.firstName}
-                onChange={handleInputChange}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                  errors.firstName ? 'border-red-500' : 'border-gray-300'
-                }`}
-                placeholder="Enter your first name"
-              />
-              {errors.firstName && <p className="text-red-500 text-sm mt-1">{errors.firstName}</p>}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Last Name *
-              </label>
-              <input
-                type="text"
-                name="lastName"
-                value={formData.lastName}
-                onChange={handleInputChange}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                  errors.lastName ? 'border-red-500' : 'border-gray-300'
-                }`}
-                placeholder="Enter your last name"
-              />
-              {errors.lastName && <p className="text-red-500 text-sm mt-1">{errors.lastName}</p>}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Email Address *
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
-                <input
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  className={`w-full pl-12 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                    errors.email ? 'border-red-500' : 'border-gray-300'
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.image ? "border-red-500" : "border-gray-300"
                   }`}
-                  placeholder="Enter your email"
-                />
-              </div>
-              {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
+              />
+              {errors.image && (
+                <p className="text-red-500 text-sm mt-1">{errors.image}</p>
+              )}
             </div>
+
+            {personalFields.map(({ label, name, type, icon: Icon }) => (
+              <div key={name}>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  {label} *
+                </label>
+                <div className="relative">
+                  {Icon && <Icon className="absolute left-3 top-3 w-5 h-5 text-gray-400" />}
+                  <input
+                    type={type}
+                    name={name}
+                    value={formData[name]}
+                    onChange={handleInputChange}
+                    className={`w-full px-4 py-3 ${Icon ? "pl-12" : ""} border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors[name] ? "border-red-500" : "border-gray-300"
+                      }`}
+                    placeholder={`Enter ${label.toLowerCase()}`}
+                  />
+                </div>
+                {errors[name] && (
+                  <p className="text-red-500 text-sm mt-1">{errors[name]}</p>
+                )}
+              </div>
+            ))}
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Phone Number *
-              </label>
-              <div className="relative">
-                <Phone className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
-                <input
-                  type="tel"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleInputChange}
-                  className={`w-full pl-12 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                    errors.phone ? 'border-red-500' : 'border-gray-300'
-                  }`}
-                  placeholder="+44 7700 900077"
-                />
-              </div>
-              {errors.phone && <p className="text-red-500 text-sm mt-1">{errors.phone}</p>}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Driving Licence Number *
+                Driving Licence Expiry Date *
               </label>
               <input
-                type="text"
-                name="licenceNumber"
-                value={formData.licenceNumber}
+                type="date"
+                name="licenceExpDate"
+                value={formData.licenceExpDate}
                 onChange={handleInputChange}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                  errors.licenceNumber ? 'border-red-500' : 'border-gray-300'
-                }`}
-                placeholder="e.g., SMITH902054A99HC"
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.licenceExpDate ? "border-red-500" : "border-gray-300"
+                  }`}
               />
-              {errors.licenceNumber && <p className="text-red-500 text-sm mt-1">{errors.licenceNumber}</p>}
+              {errors.licenceExpDate && (
+                <p className="text-red-500 text-sm mt-1">{errors.licenceExpDate}</p>
+              )}
             </div>
           </div>
 
-          {/* Address Details */}
           <div className="space-y-6">
-            <div className="flex items-center gap-2 mb-4">
-              <MapPin className="w-5 h-5 text-blue-600" />
-              <h3 className="text-lg font-semibold text-gray-800">Address Information</h3>
-            </div>
+            <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-800 mb-4">
+              <MapPin className="w-5 h-5 text-blue-600" /> Address Information
+            </h3>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Address *
+                Street *
               </label>
               <input
                 type="text"
-                name="address"
-                value={formData.address}
-                onChange={handleInputChange}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                  errors.address ? 'border-red-500' : 'border-gray-300'
-                }`}
-                placeholder="Enter your full address"
+                name="street"
+                value={formData.address.street}
+                onChange={e =>
+                  setFormData(prev => ({
+                    ...prev,
+                    address: { ...prev.address, street: e.target.value }
+                  }))
+                }
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.address?.street ? "border-red-500" : "border-gray-300"
+                  }`}
+                placeholder="Street address"
               />
-              {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>}
+              {errors.address?.street && (
+                <p className="text-red-500 text-sm mt-1">{errors.address.street}</p>
+              )}
             </div>
 
             <div>
@@ -220,51 +272,89 @@ const PersonalInfo = ({ vehicleData, onNext }) => {
               <input
                 type="text"
                 name="city"
-                value={formData.city}
-                onChange={handleInputChange}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                  errors.city ? 'border-red-500' : 'border-gray-300'
-                }`}
-                placeholder="Enter your city"
+                value={formData.address.city}
+                onChange={e =>
+                  setFormData(prev => ({
+                    ...prev,
+                    address: { ...prev.address, city: e.target.value }
+                  }))
+                }
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.address?.city ? "border-red-500" : "border-gray-300"
+                  }`}
+                placeholder="City"
               />
-              {errors.city && <p className="text-red-500 text-sm mt-1">{errors.city}</p>}
+              {errors.address?.city && (
+                <p className="text-red-500 text-sm mt-1">{errors.address.city}</p>
+              )}
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                State/Country *
-              </label>
-              <select
-                name="state"
-                value={formData.state}
-                onChange={handleInputChange}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                  errors.state ? 'border-red-500' : 'border-gray-300'
-                }`}
-              >
-                <option value="">Select a state/country</option>
-                {ukStates.map(state => (
-                  <option key={state} value={state}>{state}</option>
-                ))}
-              </select>
-              {errors.state && <p className="text-red-500 text-sm mt-1">{errors.state}</p>}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Postal Code *
+                State *
               </label>
               <input
                 type="text"
-                name="postalCode"
-                value={formData.postalCode}
-                onChange={handleInputChange}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                  errors.postalCode ? 'border-red-500' : 'border-gray-300'
-                }`}
-                placeholder="e.g., SW1A 1AA"
+                name="state"
+                value={formData.address.state}
+                onChange={e =>
+                  setFormData(prev => ({
+                    ...prev,
+                    address: { ...prev.address, state: e.target.value }
+                  }))
+                }
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.address?.state ? "border-red-500" : "border-gray-300"
+                  }`}
+                placeholder="State"
               />
-              {errors.postalCode && <p className="text-red-500 text-sm mt-1">{errors.postalCode}</p>}
+              {errors.address?.state && (
+                <p className="text-red-500 text-sm mt-1">{errors.address.state}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Pincode *
+              </label>
+              <input
+                type="text"
+                name="pincode"
+                value={formData.address.pincode}
+                onChange={e =>
+                  setFormData(prev => ({
+                    ...prev,
+                    address: { ...prev.address, pincode: e.target.value }
+                  }))
+                }
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.address?.pincode ? "border-red-500" : "border-gray-300"
+                  }`}
+                placeholder="Pincode"
+              />
+              {errors.address?.pincode && (
+                <p className="text-red-500 text-sm mt-1">{errors.address.pincode}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Police Station *
+              </label>
+              <input
+                type="text"
+                name="policeStation"
+                value={formData.address.policeStation}
+                onChange={e =>
+                  setFormData(prev => ({
+                    ...prev,
+                    address: { ...prev.address, policeStation: e.target.value }
+                  }))
+                }
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${errors.address?.policeStation ? "border-red-500" : "border-gray-300"
+                  }`}
+                placeholder="Police Station"
+              />
+              {errors.address?.policeStation && (
+                <p className="text-red-500 text-sm mt-1">{errors.address.policeStation}</p>
+              )}
             </div>
 
             <div>
@@ -281,27 +371,27 @@ const PersonalInfo = ({ vehicleData, onNext }) => {
               />
             </div>
           </div>
-        </div>
+          <div className="flex justify-between mt-8">
+            <motion.button
+              onClick={handleBack}
+              className="bg-gray-100 text-gray-700 px-8 py-3 rounded-lg font-semibold flex items-center gap-2 hover:bg-gray-200 transition-colors"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+            >
+              <ArrowLeft className="w-5 h-5" /> Back
+            </motion.button>
 
-        {/* Navigation Buttons */}
-        <div className="flex justify-between mt-8">
-          <motion.button
-            onClick={handleBack}
-            className="bg-gray-100 text-gray-700 px-8 py-3 rounded-lg font-semibold flex items-center gap-2 hover:bg-gray-200 transition-colors"
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-          >
-            <ArrowLeft className="w-5 h-5" /> Back
-          </motion.button>
-
-          <motion.button
-            onClick={handleContinue}
-            className="bg-blue-600 text-white px-8 py-3 rounded-lg font-semibold flex items-center gap-2 hover:bg-blue-700 transition-colors"
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-          >
-            Continue <ArrowRight className="w-5 h-5" />
-          </motion.button>
+            <motion.button
+              onClick={handleContinue}
+              disabled={loading}
+              className={`bg-blue-600 text-white px-8 py-3 rounded-lg font-semibold flex items-center gap-2 hover:bg-blue-700 transition-colors ${loading ? "opacity-70 cursor-not-allowed" : ""
+                }`}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+            >
+              {loading ? "Submitting..." : "Continue"} <ArrowRight className="w-5 h-5" />
+            </motion.button>
+          </div>
         </div>
       </div>
     </motion.div>

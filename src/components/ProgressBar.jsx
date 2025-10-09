@@ -6,13 +6,13 @@ const ProgressBar = ({ currentStep, totalSteps }) => {
   const steps = [
     { number: 1, title: 'Vehicle Selection' },
     { number: 2, title: 'Personal Information' },
-    { number: 3, title: 'Payment Details' },
-    { number: 4, title: 'Complete' }
+    { number: 3, title: 'Upload Documents' },
+    { number: 4, title: 'Registration Complete' },
   ];
 
   return (
     <div className="w-full max-w-4xl mx-auto mb-8">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-around">
         {steps.map((step, index) => (
           <div key={step.number} className="flex items-center">
             <div className="flex flex-col items-center">
@@ -45,7 +45,7 @@ const ProgressBar = ({ currentStep, totalSteps }) => {
             </div>
             {index < steps.length - 1 && (
               <div className={`
-                h-1 w-16 mx-4 rounded-full
+                h-1 w-28 mx-4 rounded-full
                 ${currentStep > step.number ? 'bg-green-600' : 'bg-gray-300'}
               `} />
             )}
